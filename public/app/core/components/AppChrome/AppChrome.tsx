@@ -12,6 +12,16 @@ import { ErrorBoundaryAlert, floatingUtils, getDragStyles, LinkButton, useStyles
 import { SplashScreenModal } from 'app/core/components/SplashScreenModal/SplashScreenModal';
 import { useGrafana } from 'app/core/context/GrafanaContext';
 import { useMediaQueryMinWidth } from 'app/core/hooks/useMediaQueryMinWidth';
+import { useAssistantDifyIframeContext } from 'app/features/assistant-dify-iframe/AssistantDifyIframeContext';
+import {
+  AssistantDifyIframePanel,
+  ASSISTANT_DIFY_IFRAME_SIDEBAR_WIDTH,
+} from 'app/features/assistant-dify-iframe/AssistantDifyIframePanel';
+import { useAssistantDifyProxyContext } from 'app/features/assistant-dify-proxy/AssistantDifyProxyContext';
+import {
+  AssistantDifyProxyPanel,
+  ASSISTANT_DIFY_PROXY_SIDEBAR_WIDTH,
+} from 'app/features/assistant-dify-proxy/AssistantDifyProxyPanel';
 import { CommandPalette } from 'app/features/commandPalette/CommandPalette';
 import { ScopesDashboards } from 'app/features/scopes/dashboards/ScopesDashboards';
 
@@ -39,6 +49,8 @@ export function AppChrome({ children }: Props) {
     extensionSidebarWidth,
     setExtensionSidebarWidth,
   } = useExtensionSidebarContext();
+  const { isOpen: isDifyIframeAssistantOpen } = useAssistantDifyIframeContext();
+  const { isOpen: isDifyProxyAssistantOpen } = useAssistantDifyProxyContext();
   const state = chrome.useState();
   const scopes = useScopes();
   const isSplashScreenEnabled = useBooleanFlagValue('splashScreen', false);
@@ -48,18 +60,30 @@ export function AppChrome({ children }: Props) {
     scopes?.state.enabled && scopes?.state.drawerOpened && !scopes?.state.readOnly
   );
 
+  const isAnyAssistantOpen = isDifyIframeAssistantOpen || isDifyProxyAssistantOpen;
+  const assistantSidebarWidth = isDifyProxyAssistantOpen
+    ? ASSISTANT_DIFY_PROXY_SIDEBAR_WIDTH
+    : ASSISTANT_DIFY_IFRAME_SIDEBAR_WIDTH;
+
   const headerLevels = useChromeHeaderLevels();
-  const styles = useStyles2(getStyles, headerLevels, getChromeHeaderLevelHeight(), visualRefreshEnabled);
+  const styles = useStyles2(
+    getStyles,
+    headerLevels,
+    getChromeHeaderLevelHeight(),
+    visualRefreshEnabled,
+    assistantSidebarWidth
+  );
   const contentSizeStyles = useStyles2(getContentSizeStyles, extensionSidebarWidth);
   const dragStyles = useStyles2(getDragStyles);
 
   useResponsiveDockedMegaMenu(chrome);
   useMegaMenuFocusHelper(state.megaMenuOpen, state.megaMenuDocked);
 
+  const anySidebarOpen = isExtensionSidebarOpen || isAnyAssistantOpen;
   const contentClass = cx({
     [styles.content]: true,
     [styles.contentChromeless]: state.chromeless,
-    [styles.contentWithSidebar]: isExtensionSidebarOpen && !state.chromeless,
+    [styles.contentWithSidebar]: anySidebarOpen && !state.chromeless,
   });
 
   const handleMegaMenu = () => {
@@ -125,7 +149,7 @@ export function AppChrome({ children }: Props) {
         </>
       )}
       <div className={contentClass}>
-        <div className={cx(styles.panes, { [styles.panesWithSidebar]: isExtensionSidebarOpen })}>
+        <div className={cx(styles.panes, { [styles.panesWithSidebar]: anySidebarOpen })}>
           {!state.chromeless && (
             <div
               className={cx(styles.scopesDashboardsContainer, {
@@ -141,8 +165,9 @@ export function AppChrome({ children }: Props) {
             className={cx(styles.pageContainer, {
               [styles.pageContainerMenuDocked]: menuDockedAndOpen || isScopesDashboardsOpen,
               [styles.pageContainerMenuDockedScopes]: menuDockedAndOpen && isScopesDashboardsOpen,
-              [styles.pageContainerWithSidebar]: !state.chromeless && isExtensionSidebarOpen,
+              [styles.pageContainerWithSidebar]: !state.chromeless && anySidebarOpen,
               [contentSizeStyles.contentWidth]: !state.chromeless && isExtensionSidebarOpen,
+              [styles.pageContainerWithAssistant]: !state.chromeless && isAnyAssistantOpen,
             })}
             id="pageContent"
             tabIndex={-1}
@@ -161,6 +186,16 @@ export function AppChrome({ children }: Props) {
             >
               <ExtensionSidebar />
             </Resizable>
+          )}
+          {!state.chromeless && isDifyProxyAssistantOpen && (
+            <div className={styles.assistantContainer}>
+              <AssistantDifyProxyPanel />
+            </div>
+          )}
+          {!state.chromeless && isDifyIframeAssistantOpen && (
+            <div className={styles.assistantContainer}>
+              <AssistantDifyIframePanel />
+            </div>
           )}
         </div>
       </div>
@@ -198,7 +233,13 @@ function useResponsiveDockedMegaMenu(chrome: AppChromeService) {
   }, [isLargeScreen, chrome, dockedMenuLocalStorageState]);
 }
 
-const getStyles = (theme: GrafanaTheme2, headerLevels: number, headerHeight: number, visualRefreshEnabled: boolean) => {
+const getStyles = (
+  theme: GrafanaTheme2,
+  headerLevels: number,
+  headerHeight: number,
+  visualRefreshEnabled: boolean,
+  assistantSidebarWidth = ASSISTANT_DIFY_IFRAME_SIDEBAR_WIDTH
+) => {
   return {
     content: css({
       label: 'page-content',
@@ -278,6 +319,9 @@ const getStyles = (theme: GrafanaTheme2, headerLevels: number, headerHeight: num
       height: '100%',
       minHeight: 0,
     }),
+    pageContainerWithAssistant: css({
+      marginRight: assistantSidebarWidth,
+    }),
     skipLink: css({
       position: 'fixed',
       top: -1000,
@@ -296,6 +340,14 @@ const getStyles = (theme: GrafanaTheme2, headerLevels: number, headerHeight: num
       bottom: 0,
       zIndex: theme.zIndex.navbarFixed + 1,
       right: 0,
+    }),
+    assistantContainer: css({
+      position: 'fixed',
+      top: headerHeight,
+      bottom: 0,
+      right: 0,
+      zIndex: theme.zIndex.navbarFixed + 1,
+      width: assistantSidebarWidth,
     }),
   };
 };

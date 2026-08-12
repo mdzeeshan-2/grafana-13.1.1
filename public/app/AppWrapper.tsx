@@ -18,6 +18,8 @@ import { GrafanaRouteWrapper } from './core/navigation/GrafanaRoute';
 import { type RouteDescriptor } from './core/navigation/types';
 import { contextSrv } from './core/services/context_srv';
 import { ThemeProvider } from './core/utils/ConfigProvider';
+import { AssistantDifyIframeContextProvider } from './features/assistant-dify-iframe/AssistantDifyIframeContext';
+import { AssistantDifyProxyContextProvider } from './features/assistant-dify-proxy/AssistantDifyProxyContext';
 import { LiveConnectionWarning } from './features/live/LiveConnectionWarning';
 import { ExtensionRegistriesProvider } from './features/plugins/extensions/ExtensionRegistriesContext';
 import { getPluginExtensionRegistries } from './features/plugins/extensions/registry/setup';
@@ -132,14 +134,18 @@ export function AppWrapper({ context }: AppWrapperProps) {
                     <ScopesContextProvider>
                       <ExtensionRegistriesProvider registries={registries}>
                         <ExtensionsSidebarProvider>
-                          <UNSAFE_PortalProvider getContainer={getPortalContainer}>
-                            <GlobalStyles />
-                            <div className="grafana-app">
-                              <RouterWrapper {...routerWrapperProps} />
-                              <LiveConnectionWarning />
-                              <PortalContainer />
-                            </div>
-                          </UNSAFE_PortalProvider>
+                          <AssistantDifyProxyContextProvider>
+                            <AssistantDifyIframeContextProvider>
+                              <UNSAFE_PortalProvider getContainer={getPortalContainer}>
+                                <GlobalStyles />
+                                <div className="grafana-app">
+                                  <RouterWrapper {...routerWrapperProps} />
+                                  <LiveConnectionWarning />
+                                  <PortalContainer />
+                                </div>
+                              </UNSAFE_PortalProvider>
+                            </AssistantDifyIframeContextProvider>
+                          </AssistantDifyProxyContextProvider>
                         </ExtensionsSidebarProvider>
                       </ExtensionRegistriesProvider>
                     </ScopesContextProvider>
